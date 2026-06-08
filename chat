@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu Chat App</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Firebase SDKs -->
+    <script type="module">
+        // Import Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.6.0/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.6.0/firebase-analytics.js";
+        import { getFirestore, collection, addDoc, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.6.0/firebase-firestore.js";
+
+        // Firebase config
+        const firebaseConfig = {
+            apiKey: "AIzaSyBprJsL5q0K6IFwV1DYCEaSTUwovm1eisI",
+            authDomain: "teste-b1de3.firebaseapp.com",
+            projectId: "teste-b1de3",
+            storageBucket: "teste-b1de3.appspot.com",
+            messagingSenderId: "801589106059",
+            appId: "1:801589106059:web:f4a69d0734ce9c185c4b8e",
+            measurementId: "G-BM6Y175FTV"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
+        const db = getFirestore(app);
+
+        const chatMessages = document.getElementById('chatMessages');
+        const messageInput = document.getElementById('messageInput');
+
+        // Função para criar mensagem no DOM
+        function criarMensagemDOM(texto, tipo, hora) {
+            const novaMensagem = document.createElement('div');
+            novaMensagem.className = `message ${tipo}`;
+
+            const horario = document.createElement('span');
+            horario.className = 'time';
+            horario.textContent = hora;
+
+            novaMensagem.textContent = texto + ' ';
+            novaMensagem.appendChild(horario);
+
+            chatMessages.appendChild(novaMensagem);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // Enviar mensagem
+        async function enviarMensagem() {
+            const texto = messageInput.value.trim();
+            if (texto === '') return;
+
+            const agora = new Date();
+            const hora = `${agora.getHours().toString().padStart(2,'0')}:${agora.getMinutes().toString().padStart(2,'0')}`;
+
+            // Adiciona no Firestore
+            await addDoc(collection(db, "mensagens"), {
+                texto,
+                tipo: 'sent',
+                hora,
+                timestamp: agora
+            });
+
+            messageInput.value = '';
+            messageInput.focus();
+        }
+
+        messageInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                enviarMensagem();
+            }
+        });
+
+        // Escuta mensagens em tempo real
+        const q = query(collection(db, "mensagens"), orderBy("timestamp"));
+        onSnapshot(q, (snapshot) => {
+            chatMessages.innerHTML = ''; // limpa antes de renderizar
+            snapshot.forEach(doc => {
+                const { texto, tipo, hora } = doc.data();
+                criarMensagemDOM(texto, tipo, hora);
+            });
+        });
+
+        window.enviarMensagem = enviarMensagem; // expõe para botão
+    </script>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <div class="avatar"></div>
+            <div class="user-info">
+                <h3>Amigo Dev</h3>
+                <span>Online</span>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <!-- mensagens serão carregadas aqui pelo Firestore -->
+        </div>
+
+        <div class="chat-input-area">
+            <input type="text" id="messageInput" placeholder="Digite uma mensagem...">
+            <button onclick="enviarMensagem()">Enviar</button>
+        </div>
+    </div>
+</body>
+</html>
